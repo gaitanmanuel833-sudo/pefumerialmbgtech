@@ -1,0 +1,18 @@
+# Secretos y entorno (NUNCA subir)
+.env
+.env.*
+*.pem
+*.key
+service_role*
+
+# Sistema y editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
+node_modules/
+
+# Archivos temporales / paquetes de trabajo
+*.tar
+*.zip
+supabase/.temp/
