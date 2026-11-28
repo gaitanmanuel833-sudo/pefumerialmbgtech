@@ -46,7 +46,7 @@
         const q = norm(buscador?.value.trim());
         const lista = productos.filter(p =>
             (categoria === "todos" || p.categorias?.slug === categoria) &&
-            (!q || norm(`${p.nombre} ${p.descripcion} ${p.codigo}`).includes(q)));
+            (!q || norm(`${p.nombre} ${p.descripcion} ${p.codigo} ${p.categorias?.nombre || ""}`).includes(q)));
         grid.replaceChildren(...lista.map(tarjeta));
         resultados.textContent = `${lista.length} ${lista.length === 1 ? "fragancia disponible" : "fragancias disponibles"}`;
         vacio.hidden = lista.length !== 0;

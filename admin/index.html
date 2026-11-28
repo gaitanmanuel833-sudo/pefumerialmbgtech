@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Administración | Perfumería Beltrán</title>
+<style>
+:root{--bg:#111;--card:#1b1b1b;--line:#333;--gold:#d4af37;--txt:#f2f2f2;--mut:#9a9a9a;--bad:#e5484d;--ok:#3fb950}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--txt)}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+header strong{color:var(--gold);letter-spacing:.06em}main{max-width:1100px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:20px}
+h2{margin:0 0 12px;font-size:1.1rem;color:var(--gold)}
+input,select,textarea,button{font:inherit;color:var(--txt);background:#0d0d0d;border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+textarea{width:100%;min-height:80px}input[type=text],input[type=email],input[type=password],input[type=number],select{width:100%}
+button{cursor:pointer}button.p{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}button.d{border-color:var(--bad);color:var(--bad)}
+label{display:block;margin:10px 0 4px;color:var(--mut);font-size:.85rem}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mut);font-weight:600;font-size:.8rem}td.n{white-space:normal;min-width:150px}.tag{padding:2px 8px;border-radius:99px;font-size:.75rem;border:1px solid var(--line)}
+.ok{color:var(--ok);border-color:var(--ok)}.no{color:var(--bad);border-color:var(--bad)}
+#login{max-width:380px;margin:60px auto}#msg{min-height:1.2em;margin:8px 0;color:var(--mut)}#msg.err{color:var(--bad)}#msg.good{color:var(--ok)}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--gold);border-radius:12px;width:min(520px,94vw);padding:20px}dialog::backdrop{background:#000a}
+img.th{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<header><strong>PERFUMERÍA BELTRÁN · ADMIN</strong><div class="row"><span id="who" style="color:var(--mut)"></span><button id="salir" hidden>Cerrar sesión</button></div></header>
+<main>
+<div id="msg" role="status"></div>
+<section id="login" class="card" hidden>
+ <h2>Iniciar sesión</h2>
+ <label for="em">Correo</label><input id="em" type="email" autocomplete="username">
+ <label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password">
+ <p><button id="entrar" class="p">Entrar</button></p>
+</section>
+<section id="panel" hidden>
+ <div class="card">
+  <h2>Productos</h2>
+  <div class="row" style="margin-bottom:12px"><input id="q" type="text" placeholder="Buscar por nombre o código..." style="max-width:320px"><button id="nuevo" class="p">+ Nuevo producto</button></div>
+  <div class="wrap"><table><thead><tr><th></th><th>Código</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="tb"></tbody></table></div>
+ </div>
+ <div class="card">
+  <h2>Categorías</h2>
+  <div class="row" style="margin-bottom:12px"><input id="nc" type="text" placeholder="Nueva categoría" style="max-width:260px"><button id="addc" class="p">Agregar</button></div>
+  <div id="cats" class="row"></div>
+ </div>
+</section>
+</main>
+<dialog id="dlg"><form id="f" method="dialog" novalidate>
+ <h2 id="dt">Producto</h2>
+ <label for="fc">Código (ej. PER-011)</label><input id="fc" type="text">
+ <label for="fn">Nombre</label><input id="fn" type="text">
+ <label for="fd">Descripción</label><textarea id="fd"></textarea>
+ <label for="fp">Precio (C$)</label><input id="fp" type="number" min="0" step="0.01">
+ <label for="fk">Categoría</label><select id="fk"></select>
+ <label for="fi">Imagen (JPG, PNG o WEBP, máx. 2 MB)</label><input id="fi" type="file" accept="image/jpeg,image/png,image/webp">
+ <p class="row"><label style="margin:0"><input id="fa" type="checkbox"> Disponible</label><label style="margin:0"><input id="fv" type="checkbox"> Visible en el catálogo</label></p>
+ <div id="fm" class="err" style="color:var(--bad);min-height:1.2em"></div>
+ <div class="row"><button id="gs" type="button" class="p">Guardar</button><button id="cx" type="button">Cancelar</button></div>
+</form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const money=v=>"C$ "+(Number(v)||0).toLocaleString("es-NI",{minimumFractionDigits:2,maximumFractionDigits:2});
+const norm=t=>(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+let cats=[],prods=[],editing=null;
+function msg(t,k){const m=$("msg");m.textContent=t||"";m.className=k||""}
+function show(s){$("login").hidden=s!=="login";$("panel").hidden=s!=="panel";$("salir").hidden=s!=="panel"}
+
+async function entrarPanel(){
+  const {data:{session}}=await db.auth.getSession();
+  if(!session){show("login");return}
+  const {data:adm}=await db.from("admins").select("user_id").maybeSingle();
+  if(!adm){msg("Esta cuenta no tiene permisos de administrador.","err");await db.auth.signOut();show("login");return}
+  $("who").textContent=session.user.email;msg("");show("panel");await cargar();
+}
+async function cargar(){
+  const [c,p]=await Promise.all([db.from("categorias").select("*").order("nombre"),db.from("productos").select("*, categorias(nombre)").order("codigo")]);
+  if(c.error||p.error){msg("No se pudieron cargar los datos: "+(c.error||p.error).message,"err");return}
+  cats=c.data;prods=p.data;pintar();pintarCats();
+}
+function btn(t,fn,c){const b=el("button",c||"",t);b.type="button";b.onclick=fn;return b}
+function pintar(){
+  const q=norm($("q").value.trim()),tb=$("tb");tb.replaceChildren();
+  prods.filter(p=>!q||norm(p.codigo+" "+p.nombre).includes(q)).forEach(p=>{
+    const tr=el("tr"),td0=el("td");
+    if(p.imagen_url){const i=el("img","th");i.src=p.imagen_url.startsWith("http")?p.imagen_url:"../"+p.imagen_url;i.alt="";td0.append(i)}
+    const st=el("td");
+    st.append(el("span","tag "+(p.disponible?"ok":"no"),p.disponible?"Disponible":"Agotado")," ",el("span","tag "+(p.activo?"ok":"no"),p.activo?"Visible":"Oculto"));
+    const ac=el("td","row");
+    ac.append(btn("Editar",()=>abrir(p)),btn(p.disponible?"Agotar":"Disponible",()=>cambiar(p,{disponible:!p.disponible})),btn(p.activo?"Ocultar":"Mostrar",()=>cambiar(p,{activo:!p.activo})),btn("Eliminar",()=>borrar(p),"d"));
+    tr.append(td0,el("td",null,p.codigo),el("td","n",p.nombre),el("td",null,p.categorias?.nombre||""),el("td",null,money(p.precio)),st,ac);tb.append(tr);
+  });
+}
+async function cambiar(p,c){const {error}=await db.from("productos").update(c).eq("id",p.id);if(error)return msg(error.message,"err");msg("Cambio guardado.","good");cargar()}
+async function borrar(p){
+  if(!confirm("¿Eliminar "+p.nombre+" ("+p.codigo+")? Esta acción no se puede deshacer."))return;
+  const {error}=await db.from("productos").delete().eq("id",p.id);
+  if(error)return msg(error.message,"err");msg("Producto eliminado.","good");cargar();
+}
+function siguienteCodigo(){
+  const n=prods.map(p=>/^PER-(\d+)$/.exec(p.codigo)).filter(Boolean).map(m=>+m[1]);
+  return "PER-"+String((n.length?Math.max(...n):0)+1).padStart(3,"0");
+}
+function abrir(p){
+  editing=p||null;$("dt").textContent=p?"Editar producto":"Nuevo producto";$("fm").textContent="";
+  $("fk").replaceChildren(...cats.filter(c=>c.activa||(p&&p.categoria_id===c.id)).map(c=>{const o=el("option",null,c.nombre);o.value=c.id;return o}));
+  $("fc").value=p?p.codigo:siguienteCodigo();$("fc").disabled=!!p;
+  $("fn").value=p?p.nombre:"";$("fd").value=p?p.descripcion:"";$("fp").value=p?p.precio:"0";
+  if(p)$("fk").value=p.categoria_id;$("fa").checked=p?p.disponible:true;$("fv").checked=p?p.activo:true;$("fi").value="";
+  $("dlg").showModal();
+}
+async function guardar(){
+  const fm=$("fm");fm.textContent="";
+  const d={nombre:$("fn").value.trim(),descripcion:$("fd").value.trim(),precio:parseFloat($("fp").value),categoria_id:$("fk").value,disponible:$("fa").checked,activo:$("fv").checked};
+  const codigo=$("fc").value.trim().toUpperCase();
+  if(!editing&&!/^[A-Z]{3}-\d{3,}$/.test(codigo))return fm.textContent="El código debe verse así: PER-011.";
+  if(!d.nombre)return fm.textContent="Escribe el nombre.";
+  if(!d.descripcion)return fm.textContent="Escribe la descripción.";
+  if(!(d.precio>=0))return fm.textContent="El precio debe ser un número igual o mayor a 0.";
+  if(!d.categoria_id)return fm.textContent="Elige una categoría.";
+  const file=$("fi").files[0];
+  if(file){
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type))return fm.textContent="La imagen debe ser JPG, PNG o WEBP.";
+    if(file.size>2*1024*1024)return fm.textContent="La imagen supera 2 MB.";
+    const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+    const path=(editing?editing.codigo:codigo)+"-"+Date.now()+"."+ext;
+    const up=await db.storage.from("productos").upload(path,file,{contentType:file.type});
+    if(up.error)return fm.textContent="No se pudo subir la imagen: "+up.error.message;
+    d.imagen_url=db.storage.from("productos").getPublicUrl(path).data.publicUrl;
+  }
+  $("gs").disabled=true;
+  const r=editing?await db.from("productos").update(d).eq("id",editing.id):await db.from("productos").insert({...d,codigo});
+  $("gs").disabled=false;
+  if(r.error)return fm.textContent=r.error.code==="23505"?"Ya existe un producto con ese código.":r.error.message;
+  $("dlg").close();msg(editing?"Producto actualizado.":"Producto creado.","good");cargar();
+}
+function pintarCats(){
+  const box=$("cats");box.replaceChildren();
+  cats.forEach(c=>{const w=el("div","row");w.append(el("span","tag "+(c.activa?"ok":"no"),c.nombre),
+    btn("Renombrar",async()=>{const n=(prompt("Nuevo nombre:",c.nombre)||"").trim();if(!n)return;const {error}=await db.from("categorias").update({nombre:n}).eq("id",c.id);error?msg(error.message,"err"):cargar()}),
+    btn(c.activa?"Desactivar":"Activar",async()=>{const {error}=await db.from("categorias").update({activa:!c.activa}).eq("id",c.id);error?msg(error.message,"err"):cargar()}));box.append(w)});
+}
+$("addc").onclick=async()=>{
+  const n=$("nc").value.trim();if(!n)return msg("Escribe el nombre de la categoría.","err");
+  const slug=norm(n).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const {error}=await db.from("categorias").insert({nombre:n,slug});
+  if(error)return msg(error.code==="23505"?"Esa categoría ya existe.":error.message,"err");$("nc").value="";msg("Categoría agregada.","good");cargar();
+};
+$("entrar").onclick=async()=>{
+  msg("Entrando...");
+  const {error}=await db.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});
+  $("pw").value="";if(error)return msg("Correo o contraseña incorrectos.","err");entrarPanel();
+};
+$("salir").onclick=async()=>{await db.auth.signOut();$("who").textContent="";show("login");msg("Sesión cerrada.")};
+$("nuevo").onclick=()=>abrir(null);$("gs").onclick=guardar;$("cx").onclick=()=>$("dlg").close();$("q").oninput=pintar;
+if(!window.db){msg("Falta configurar Supabase en js/config.js","err")}else{entrarPanel()}
+})();
+</script>
+</body>
+</html>
