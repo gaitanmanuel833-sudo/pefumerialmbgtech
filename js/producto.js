@@ -5,6 +5,7 @@
     const msg = t => cont.replaceChildren(el("p", null, t));
 
     async function iniciar() {
+        await window.ajustesListos;
         const codigo = new URLSearchParams(location.search).get("codigo");
         if (!codigo) return msg("Producto no especificado.");
         if (!window.db) return msg("Falta configurar Supabase en js/config.js");
