@@ -35,3 +35,15 @@
         }
     };
 })();
+
+/* Ajustes editables desde el panel (WhatsApp y correo). Si falla, queda el valor de config.js */
+window.ajustesListos = (async () => {
+    try {
+        if (!window.db) return;
+        const { data } = await db.from("ajustes").select("clave,valor");
+        (data || []).forEach(a => {
+            if (a.clave === "whatsapp" && /^\d{8,15}$/.test(a.valor)) APP_CONFIG.whatsappNumber = a.valor;
+            if (a.clave === "correo" && a.valor) APP_CONFIG.correo = a.valor;
+        });
+    } catch (e) { console.error(e); }
+})();

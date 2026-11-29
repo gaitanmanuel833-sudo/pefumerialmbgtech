@@ -8,7 +8,12 @@
     let productos = [], categoria = "todos";
 
     // Enlaces generales de WhatsApp (el número vive solo en config.js)
-    document.querySelectorAll("[data-wa]").forEach(a => { a.href = WhatsApp.enlaceGeneral(a.dataset.wa); });
+    const ponerContacto = () => {
+        document.querySelectorAll("[data-wa]").forEach(a => { a.href = WhatsApp.enlaceGeneral(a.dataset.wa); });
+        const box = document.getElementById("contacto-correo"), link = document.getElementById("correo-link");
+        if (box && link && APP_CONFIG.correo) { link.href = "mailto:" + APP_CONFIG.correo; link.textContent = APP_CONFIG.correo; box.hidden = false; }
+    };
+    ponerContacto();
     if (!grid) return;
 
     const norm = t => (t || "").toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -53,6 +58,7 @@
     }
 
     async function iniciar() {
+        await window.ajustesListos; ponerContacto();
         if (!window.db) { resultados.textContent = "Falta configurar Supabase en js/config.js"; return; }
         const [c, p] = await Promise.all([
             db.from("categorias").select("nombre,slug").eq("activa", true).order("nombre"),

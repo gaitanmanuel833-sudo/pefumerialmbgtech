@@ -45,6 +45,12 @@ img.th{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:6
   <div class="row" style="margin-bottom:12px"><input id="nc" type="text" placeholder="Nueva categoría" style="max-width:260px"><button id="addc" class="p">Agregar</button></div>
   <div id="cats" class="row"></div>
  </div>
+ <div class="card">
+  <h2>Contacto del sitio</h2>
+  <label for="aw">WhatsApp (código de país + número, solo dígitos. Ej: 50588887777)</label><input id="aw" type="text" inputmode="numeric" style="max-width:320px">
+  <label for="ac">Correo de contacto (opcional)</label><input id="ac" type="email" style="max-width:320px">
+  <p><button id="gaj" class="p">Guardar contacto</button></p>
+ </div>
 </section>
 </main>
 <dialog id="dlg"><form id="f" method="dialog" novalidate>
@@ -77,7 +83,7 @@ async function entrarPanel(){
   if(!session){show("login");return}
   const {data:adm}=await db.from("admins").select("user_id").maybeSingle();
   if(!adm){msg("Esta cuenta no tiene permisos de administrador.","err");await db.auth.signOut();show("login");return}
-  $("who").textContent=session.user.email;msg("");show("panel");await cargar();
+  $("who").textContent=session.user.email;msg("");show("panel");await cargar();await cargarAjustes();
 }
 async function cargar(){
   const [c,p]=await Promise.all([db.from("categorias").select("*").order("nombre"),db.from("productos").select("*, categorias(nombre)").order("codigo")]);
@@ -151,6 +157,18 @@ $("addc").onclick=async()=>{
   const slug=norm(n).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
   const {error}=await db.from("categorias").insert({nombre:n,slug});
   if(error)return msg(error.code==="23505"?"Esa categoría ya existe.":error.message,"err");$("nc").value="";msg("Categoría agregada.","good");cargar();
+};
+async function cargarAjustes(){
+  const {data,error}=await db.from("ajustes").select("clave,valor");
+  if(error){msg("Falta crear la tabla de ajustes (ejecuta supabase/ajustes.sql).","err");return}
+  const m=Object.fromEntries(data.map(a=>[a.clave,a.valor]));$("aw").value=m.whatsapp||"";$("ac").value=m.correo||"";
+}
+$("gaj").onclick=async()=>{
+  const w=$("aw").value.replace(/[\s+()-]/g,""),c=$("ac").value.trim();
+  if(!/^\d{8,15}$/.test(w))return msg("WhatsApp: escribe solo números con código de país, de 8 a 15 dígitos.","err");
+  if(c&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c))return msg("El correo no es válido.","err");
+  const {error}=await db.from("ajustes").upsert([{clave:"whatsapp",valor:w},{clave:"correo",valor:c}]);
+  if(error)return msg("No se pudo guardar: "+error.message,"err");$("aw").value=w;msg("Contacto guardado. Recarga el catálogo con Ctrl+F5.","good");
 };
 $("entrar").onclick=async()=>{
   msg("Entrando...");
