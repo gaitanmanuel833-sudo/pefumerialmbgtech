@@ -19,7 +19,7 @@
             `Código: ${p.codigo}`,
             `Precio: ${formatearPrecio(p.precio)}`,
             "",
-            `Enlace del producto: ${urlProducto(p.codigo)}`,
+            `codigo=${p.codigo}`,
             "",
             "¿Podrían brindarme más información sobre su disponibilidad?"
         ].join("\n");
