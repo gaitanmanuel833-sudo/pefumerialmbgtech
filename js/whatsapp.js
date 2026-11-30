@@ -19,8 +19,6 @@
             `Código: ${p.codigo}`,
             `Precio: ${formatearPrecio(p.precio)}`,
             "",
-            `codigo=${p.codigo}`,
-            "",
             "¿Podrían brindarme más información sobre su disponibilidad?"
         ].join("\n");
     }
